@@ -15,15 +15,15 @@ services:
           name: coaching-db
           property: connectionString
       - key: BOT_TOKEN
-        sync: false
+        value: "8893857565:AAE9jX_JGn2K0J56Jx2cez-u4IgThVQvSY"
       - key: TG_API_ID
-        sync: false
+        value: "2040"
       - key: TG_API_HASH
-        sync: false
+        value: "b18441a1ff607e10a989891a5462e627"
       - key: TG_SESSION_STRING
-        sync: false
+        value: "1BVtsOIwBuyw1TrvtFlWcmUzf-ftIVsqjKQKdzE1suWOX7jBvCa4XzawfwFqaMx6v-vQIdwKfSsNjG6HPZrG8sA07Ng54UTUotC1oVk5aJ1DV4-G-7nse_M4yDtaJf35BYGvMIdIzUDcQ3IcO_ocDFNys_pab002TwDzO_45LI92W8rbfA8wotDijoJUFV1aVAKOR-x0FtYJr9c_Z5CSTaIvsGvGWSFI_5sswercIfGymMYhOsTLivH8np6rM_DWuqdWEHCCxohLDE9MOGvOWbG57r4h1k2Opn8h7G0lD8w_7DfqPgL9psGPxxji_iW2cDnwEt3-jsTp3ytDWaSIOHAodWKTppC0="
       - key: OWNER_TELEGRAM_IDS
-        sync: false
+        value: "6372622772"
       - key: ALLOW_DEV_AUTH
         value: "false"
 
@@ -43,13 +43,15 @@ services:
           name: coaching-db
           property: connectionString
       - key: BOT_TOKEN
-        sync: false
+        value: "8893857565:AAE9jX_JGn2K0J56Jx2cez-u4IgThVQvSY"
       - key: TG_API_ID
-        sync: false
+        value: "2040"
       - key: TG_API_HASH
-        sync: false
+        value: "b18441a1ff607e10a989891a5462e627"
       - key: TG_SESSION_STRING
-        sync: false
+        value: "1BVtsOIwBuyw1TrvtFlWcmUzf-ftIVsqjKQKdzE1suWOX7jBvCa4XzawfwFqaMx6v-vQIdwKfSsNjG6HPZrG8sA07Ng54UTUotC1oVk5aJ1DV4-G-7nse_M4yDtaJf35BYGvMIdIzUDcQ3IcO_ocDFNys_pab002TwDzO_45LI92W8rbfA8wotDijoJUFV1aVAKOR-x0FtYJr9c_Z5CSTaIvsGvGWSFI_5sswercIfGymMYhOsTLivH8np6rM_DWuqdWEHCCxohLDE9MOGvOWbG57r4h1k2Opn8h7G0lD8w_7DfqPgL9psGPxxji_iW2cDnwEt3-jsTp3ytDWaSIOHAodWKTppC0="
+      - key: OWNER_TELEGRAM_IDS
+        value: "6372622772"
 
 # 3. Managed PostgreSQL Database
 databases:
