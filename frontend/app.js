@@ -63,11 +63,13 @@ async function initApp() {
 
     if (state.role === "owner") {
       roleBadge.textContent = "👑 Owner";
+      showElement("ownerStatsTabBtn");
       showWelcome(authData.welcome);
-      showView("ownerPortal");
-      loadOwnerDashboard();
+      showView("adminPortal");
+      loadAdminDashboard();
     } else if (state.role === "admin") {
       roleBadge.textContent = "👨‍🏫 Admin";
+      hideElement("ownerStatsTabBtn");
       showWelcome(authData.welcome);
       showView("adminPortal");
       loadAdminDashboard();
@@ -81,6 +83,7 @@ async function initApp() {
       roleBadge.textContent = "👋 Unregistered";
       showView("claimScreen");
     }
+
   } catch (err) {
     console.error("Auth error:", err);
     document.getElementById("headerName").textContent = "Coaching App";
@@ -312,8 +315,14 @@ function switchAdminTab(tab) {
     document.querySelector("button[onclick=\"switchAdminTab('create')\"]").classList.add("active");
     document.getElementById("adminTabCreate").classList.remove("hidden");
     populateAdminFormDropdowns();
+  } else if (tab === "stats") {
+    const btn = document.getElementById("ownerStatsTabBtn");
+    if (btn) btn.classList.add("active");
+    document.getElementById("adminTabStats").classList.remove("hidden");
+    loadOwnerDashboard();
   }
 }
+
 
 async function loadAdminDashboard() {
   await loadAdminCoachings();
@@ -362,12 +371,16 @@ async function loadAdminBatches() {
             <div class="batch-badges">
               <span class="badge badge-count">🎬 ${b.content_count || 0} Contents</span>
               <span class="badge badge-count">👥 ${b.students_count || 0} Students</span>
-              <span class="badge ${b.backfilled ? 'badge-unlocked' : 'badge-count'}">${b.backfilled ? '✅ Synced' : '⏳ Syncing...'}</span>
+              ${b.last_sync_error 
+                ? `<span class="badge" style="background: rgba(244, 67, 54, 0.15); color: #f44336; border: 1px solid rgba(244, 67, 54, 0.3);" title="${escapeHtml(b.last_sync_error)}">⚠️ Sync Issue</span>`
+                : `<span class="badge ${b.backfilled ? 'badge-unlocked' : 'badge-count'}">${b.backfilled ? '✅ Synced' : '⏳ Syncing...'}</span>`
+              }
             </div>
           </div>
         `;
       });
     }
+
 
     list.innerHTML = allBatchesHtml || `<div class="card"><p>Koi batch nahi mila. Naya batch banayein.</p></div>`;
   } catch (err) {

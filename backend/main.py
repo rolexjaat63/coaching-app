@@ -90,7 +90,19 @@ def resolve_identity(init_data: str, db: Session):
     display_name = first_name or username or f"User {tg_id}"
 
     if tg_id in OWNER_TELEGRAM_IDS:
-        return {"role": "owner", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
+        owner_admin = db.query(Admin).filter(Admin.telegram_id == tg_id).first()
+        if not owner_admin:
+            owner_admin = db.query(Admin).filter(Admin.username == "owner").first()
+        if not owner_admin:
+            owner_admin = Admin(name=display_name or "Master Owner", username="owner", telegram_id=tg_id)
+            db.add(owner_admin)
+            db.commit()
+        else:
+            if not owner_admin.telegram_id:
+                owner_admin.telegram_id = tg_id
+            owner_admin.last_active_at = datetime.datetime.utcnow()
+            db.commit()
+        return {"role": "owner", "telegram_id": tg_id, "name": display_name, "user": user, "obj": owner_admin}
 
     admin = db.query(Admin).filter(Admin.telegram_id == tg_id).first()
     if admin:
@@ -105,6 +117,7 @@ def resolve_identity(init_data: str, db: Session):
         return {"role": "student", "obj": student, "telegram_id": tg_id, "name": student.name, "user": user}
 
     return {"role": "unregistered", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
+
 
 
 def welcome_message(role: str, name: str) -> str:
@@ -289,7 +302,7 @@ def owner_all_coachings(init_data: str, db: Session = Depends(get_db)):
     ]
 
 
-# ---------------------------------------------------------------- Admin Endpoints
+# ---------------------------------------------------------------- Admin & Owner Endpoints
 @app.post("/admin/coachings")
 def create_coaching(
     init_data: str = Body(...),
@@ -298,10 +311,18 @@ def create_coaching(
     db: Session = Depends(get_db),
 ):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin coaching create kar sakta hai.")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner coaching create kar sakta hai.")
 
-    coaching = Coaching(admin_id=identity["obj"].id, name=name.strip(), category=category)
+    admin_obj = identity["obj"]
+    if not admin_obj:
+        admin_obj = db.query(Admin).first()
+        if not admin_obj:
+            admin_obj = Admin(name="Master Owner", username="owner", telegram_id=identity["telegram_id"])
+            db.add(admin_obj)
+            db.commit()
+
+    coaching = Coaching(admin_id=admin_obj.id, name=name.strip(), category=category)
     db.add(coaching)
     db.commit()
     return {"status": "success", "coaching_id": coaching.id, "name": coaching.name}
@@ -310,10 +331,14 @@ def create_coaching(
 @app.get("/admin/coachings")
 def admin_list_coachings(init_data: str, db: Session = Depends(get_db)):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    coachings = db.query(Coaching).filter(Coaching.admin_id == identity["obj"].id).all()
+    if identity["role"] == "owner":
+        coachings = db.query(Coaching).all()
+    else:
+        coachings = db.query(Coaching).filter(Coaching.admin_id == identity["obj"].id).all()
+
     return [
         {
             "id": c.id,
@@ -335,14 +360,15 @@ async def create_batch(
     db: Session = Depends(get_db),
 ):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin batch bana sakta hai.")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner batch bana sakta hai.")
 
-    coaching = db.query(Coaching).filter(
-        Coaching.id == coaching_id, Coaching.admin_id == identity["obj"].id
-    ).first()
+    coaching = db.query(Coaching).filter(Coaching.id == coaching_id).first()
     if not coaching:
-        raise HTTPException(404, "Ye coaching aapke account me nahi mili.")
+        raise HTTPException(404, "Ye coaching nahi mili.")
+
+    if identity["role"] == "admin" and coaching.admin_id != identity["obj"].id:
+        raise HTTPException(403, "Ye coaching aapke account me nahi mili.")
 
     clean_ref = channel_ref.strip()
     batch = Batch(coaching_id=coaching_id, name=name.strip(), channel_ref=clean_ref)
@@ -448,17 +474,13 @@ async def diagnose_batch(
     return results
 
 
-
-
 @app.get("/admin/coachings/{coaching_id}/batches")
 def admin_coaching_batches(coaching_id: str, init_data: str, db: Session = Depends(get_db)):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    coaching = db.query(Coaching).filter(
-        Coaching.id == coaching_id, Coaching.admin_id == identity["obj"].id
-    ).first()
+    coaching = db.query(Coaching).filter(Coaching.id == coaching_id).first()
     if not coaching:
         raise HTTPException(404, "Coaching nahi mili.")
 
@@ -469,6 +491,7 @@ def admin_coaching_batches(coaching_id: str, init_data: str, db: Session = Depen
             "name": b.name,
             "channel_ref": b.channel_ref,
             "backfilled": b.backfilled,
+            "last_sync_error": b.last_sync_error,
             "content_count": len(b.content_items),
             "students_count": len(b.students),
         }
@@ -479,14 +502,12 @@ def admin_coaching_batches(coaching_id: str, init_data: str, db: Session = Depen
 @app.get("/admin/batches/{batch_id}/content")
 def admin_batch_content(batch_id: str, init_data: str, db: Session = Depends(get_db)):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    batch = db.query(Batch).join(Coaching).filter(
-        Batch.id == batch_id, Coaching.admin_id == identity["obj"].id
-    ).first()
+    batch = db.query(Batch).filter(Batch.id == batch_id).first()
     if not batch:
-        raise HTTPException(404, "Batch nahi mila ya access nahi hai.")
+        raise HTTPException(404, "Batch nahi mila.")
 
     items = db.query(ContentItem).filter(ContentItem.batch_id == batch_id).order_by(ContentItem.created_at.desc()).all()
     return [
@@ -505,12 +526,10 @@ def admin_batch_content(batch_id: str, init_data: str, db: Session = Depends(get
 @app.delete("/admin/batches/{batch_id}")
 def admin_delete_batch(batch_id: str, init_data: str = Body(..., embed=True), db: Session = Depends(get_db)):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    batch = db.query(Batch).join(Coaching).filter(
-        Batch.id == batch_id, Coaching.admin_id == identity["obj"].id
-    ).first()
+    batch = db.query(Batch).filter(Batch.id == batch_id).first()
     if not batch:
         raise HTTPException(404, "Batch nahi mila")
 
@@ -522,12 +541,10 @@ def admin_delete_batch(batch_id: str, init_data: str = Body(..., embed=True), db
 @app.delete("/admin/content/{content_id}")
 def admin_delete_content(content_id: str, init_data: str = Body(..., embed=True), db: Session = Depends(get_db)):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    item = db.query(ContentItem).join(Batch).join(Coaching).filter(
-        ContentItem.id == content_id, Coaching.admin_id == identity["obj"].id
-    ).first()
+    item = db.query(ContentItem).filter(ContentItem.id == content_id).first()
     if not item:
         raise HTTPException(404, "Content item nahi mila")
 
@@ -547,16 +564,14 @@ def register_student(
     db: Session = Depends(get_db),
 ):
     identity = resolve_identity(init_data, db)
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Permission denied")
+
     coaching = db.query(Coaching).filter(Coaching.id == coaching_id).first()
     if not coaching:
         raise HTTPException(404, "Coaching nahi mili.")
 
-    if identity["role"] == "owner":
-        admin_id = coaching.admin_id
-    elif identity["role"] == "admin" and coaching.admin_id == identity["obj"].id:
-        admin_id = identity["obj"].id
-    else:
-        raise HTTPException(403, "Is coaching me student add karne ki permission nahi hai.")
+    admin_id = coaching.admin_id
 
     clean_username = username.strip().lower()
     existing = db.query(Student).filter(func.lower(Student.username) == clean_username).first()
@@ -584,10 +599,14 @@ def register_student(
 @app.get("/admin/students")
 def list_admin_students(init_data: str, db: Session = Depends(get_db)):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    students = db.query(Student).filter(Student.admin_id == identity["obj"].id).all()
+    if identity["role"] == "owner":
+        students = db.query(Student).all()
+    else:
+        students = db.query(Student).filter(Student.admin_id == identity["obj"].id).all()
+
     res = []
     for s in students:
         res.append({
@@ -607,12 +626,10 @@ def list_admin_students(init_data: str, db: Session = Depends(get_db)):
 @app.delete("/admin/students/{student_id}")
 def delete_student(student_id: str, init_data: str = Body(..., embed=True), db: Session = Depends(get_db)):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    student = db.query(Student).filter(
-        Student.id == student_id, Student.admin_id == identity["obj"].id
-    ).first()
+    student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(404, "Student nahi mila")
 
@@ -623,14 +640,12 @@ def delete_student(student_id: str, init_data: str = Body(..., embed=True), db: 
 
 @app.post("/admin/students/{student_id}/reset-session")
 def reset_student_session(student_id: str, init_data: str = Body(..., embed=True), db: Session = Depends(get_db)):
-    """Allows admin to unlock a student if they switched phones or had login issues."""
+    """Allows admin/owner to unlock a student if they switched phones or had login issues."""
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    student = db.query(Student).filter(
-        Student.id == student_id, Student.admin_id == identity["obj"].id
-    ).first()
+    student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(404, "Student nahi mila")
 
@@ -647,22 +662,18 @@ def update_student_batches(
     db: Session = Depends(get_db),
 ):
     identity = resolve_identity(init_data, db)
-    if identity["role"] != "admin":
-        raise HTTPException(403, "Sirf Admin")
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Sirf Admin/Owner")
 
-    student = db.query(Student).filter(
-        Student.id == student_id, Student.admin_id == identity["obj"].id
-    ).first()
+    student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(404, "Student nahi mila")
 
-    batches = db.query(Batch).join(Coaching).filter(
-        Batch.id.in_(batch_ids), Coaching.admin_id == identity["obj"].id
-    ).all()
-
+    batches = db.query(Batch).filter(Batch.id.in_(batch_ids)).all()
     student.batches = batches
     db.commit()
     return {"status": "success", "message": "Batches access successfully update ho gaya."}
+
 
 
 # ---------------------------------------------------------------- Student Authentication & Session

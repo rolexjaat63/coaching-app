@@ -101,6 +101,7 @@
           <button class="tab-btn active" onclick="switchAdminTab('batches')">📁 Batches</button>
           <button class="tab-btn" onclick="switchAdminTab('students')">👥 Students</button>
           <button class="tab-btn" onclick="switchAdminTab('create')">➕ Create</button>
+          <button class="tab-btn hidden" id="ownerStatsTabBtn" onclick="switchAdminTab('stats')">👑 Stats & Admins</button>
         </div>
 
         <!-- Tab 1: Batches Management -->
@@ -163,9 +164,9 @@
                 <input type="text" id="newBatchName" placeholder="e.g. Target 2026 Batch" required>
               </div>
               <div class="form-group">
-                <label>Telegram Channel / Group Username ya ID</label>
-                <input type="text" id="newBatchChannel" placeholder="e.g. @my_private_batch ya -100123456789" required>
-                <small class="form-hint">Session user ko is channel me Admin hona zaroori hai.</small>
+                <label>Telegram Channel Link, Username ya ID</label>
+                <input type="text" id="newBatchChannel" placeholder="e.g. @my_channel, https://t.me/+, ya -100123456789" required>
+                <small class="form-hint">Session account ko is channel me Admin hona zaroori hai.</small>
               </div>
               <button type="submit" class="btn btn-primary">Add Batch & Start Auto-Sync</button>
             </form>
@@ -195,68 +196,66 @@
             </form>
           </div>
         </div>
-      </section>
 
-      <!-- 5. OWNER MASTER CONTROL PORTAL -->
-      <section id="ownerPortal" class="view-section hidden">
-        <div class="portal-header">
-          <h2>👑 Owner Master Dashboard</h2>
-        </div>
-
-        <!-- Platform Stats -->
-        <div class="stats-grid" id="ownerStatsGrid">
-          <div class="stat-card">
-            <div class="stat-num" id="statAdmins">0</div>
-            <div class="stat-label">Admins</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-num" id="statCoachings">0</div>
-            <div class="stat-label">Coachings</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-num" id="statBatches">0</div>
-            <div class="stat-label">Batches</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-num" id="statContent">0</div>
-            <div class="stat-label">Lectures/PDFs</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-num" id="statStudents">0</div>
-            <div class="stat-label">Students</div>
-          </div>
-          <div class="stat-card highlight">
-            <div class="stat-num" id="statActiveSessions">0</div>
-            <div class="stat-label">Active Users</div>
-          </div>
-        </div>
-
-        <!-- Create Admin Section -->
-        <div class="card form-card">
-          <h4>➕ Naya Admin Banayein</h4>
-          <form onsubmit="handleOwnerCreateAdmin(event)">
-            <div class="form-row">
-              <div class="form-group">
-                <label>Admin Name</label>
-                <input type="text" id="ownerAdminName" placeholder="e.g. Ramesh Sir" required>
-              </div>
-              <div class="form-group">
-                <label>Username</label>
-                <input type="text" id="ownerAdminUsername" placeholder="e.g. ramesh_admin" required>
-              </div>
+        <!-- Tab 4: Owner Master Stats & Admins -->
+        <div id="adminTabStats" class="tab-content hidden">
+          <!-- Platform Stats -->
+          <div class="stats-grid" id="ownerStatsGrid">
+            <div class="stat-card">
+              <div class="stat-num" id="statAdmins">0</div>
+              <div class="stat-label">Admins</div>
             </div>
-            <button type="submit" class="btn btn-primary">Create Admin Account</button>
-          </form>
+            <div class="stat-card">
+              <div class="stat-num" id="statCoachings">0</div>
+              <div class="stat-label">Coachings</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="statBatches">0</div>
+              <div class="stat-label">Batches</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="statContent">0</div>
+              <div class="stat-label">Lectures/PDFs</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="statStudents">0</div>
+              <div class="stat-label">Students</div>
+            </div>
+            <div class="stat-card highlight">
+              <div class="stat-num" id="statActiveSessions">0</div>
+              <div class="stat-label">Active Users</div>
+            </div>
+          </div>
+
+          <!-- Create Admin Section -->
+          <div class="card form-card">
+            <h4>➕ Naya Admin Banayein</h4>
+            <form onsubmit="handleOwnerCreateAdmin(event)">
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Admin Name</label>
+                  <input type="text" id="ownerAdminName" placeholder="e.g. Ramesh Sir" required>
+                </div>
+                <div class="form-group">
+                  <label>Username</label>
+                  <input type="text" id="ownerAdminUsername" placeholder="e.g. ramesh_admin" required>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Create Admin Account</button>
+            </form>
+          </div>
+
+          <!-- Admins List -->
+          <div class="card">
+            <h4>👥 Sabhi Admins</h4>
+            <div id="ownerAdminsList" class="table-container"></div>
+          </div>
         </div>
 
-        <!-- Admins List -->
-        <div class="card">
-          <h4>👥 Sabhi Admins</h4>
-          <div id="ownerAdminsList" class="table-container"></div>
-        </div>
       </section>
 
     </main>
+
 
     <!-- IN-APP VIDEO PLAYER MODAL -->
     <div id="videoPlayerModal" class="modal hidden">

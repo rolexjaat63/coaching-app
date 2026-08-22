@@ -55,11 +55,13 @@ class Batch(Base):
     name = Column(String(150), nullable=False)
     channel_ref = Column(String(100), nullable=False, index=True)  # @channel_username or chat_id (-100...)
     backfilled = Column(Boolean, default=False)
+    last_sync_error = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     coaching = relationship("Coaching", back_populates="batches")
     content_items = relationship("ContentItem", back_populates="batch", cascade="all, delete-orphan")
     students = relationship("Student", secondary=student_batch_access, back_populates="batches")
+
 
 
 class ContentItem(Base):

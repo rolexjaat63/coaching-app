@@ -101,9 +101,9 @@ async def backfill_channel(channel_ref: str, batch_id: str = None):
         db = SessionLocal()
         try:
             if batch_id:
-                db.query(Batch).filter(Batch.id == batch_id).update({"backfilled": True})
+                db.query(Batch).filter(Batch.id == batch_id).update({"backfilled": True, "last_sync_error": None})
             else:
-                db.query(Batch).filter(Batch.channel_ref == str(channel_ref)).update({"backfilled": True})
+                db.query(Batch).filter(Batch.channel_ref == str(channel_ref)).update({"backfilled": True, "last_sync_error": None})
             db.commit()
         finally:
             db.close()
@@ -111,18 +111,19 @@ async def backfill_channel(channel_ref: str, batch_id: str = None):
         logger.info(f"Backfill finished for {channel_ref}: Added {added}, Skipped {skipped}")
         return {"status": "success", "added": added, "skipped": skipped}
     except Exception as e:
-        logger.error(f"Error during backfill for {channel_ref}: {e}")
-        # Even on error, mark batch active so it doesn't stay stuck indefinitely
+        err_msg = str(e)
+        logger.error(f"Error during backfill for {channel_ref}: {err_msg}")
         db = SessionLocal()
         try:
             if batch_id:
-                db.query(Batch).filter(Batch.id == batch_id).update({"backfilled": True})
+                db.query(Batch).filter(Batch.id == batch_id).update({"backfilled": False, "last_sync_error": err_msg[:250]})
                 db.commit()
         except Exception:
             pass
         finally:
             db.close()
-        return {"status": "error", "message": str(e), "added": added, "skipped": skipped}
+        return {"status": "error", "message": err_msg, "added": added, "skipped": skipped}
+
 
 
 
