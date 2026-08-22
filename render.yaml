@@ -1,0 +1,58 @@
+services:
+  # 1. FastAPI Web Service (Mini App Backend & Video Streaming)
+  - type: web
+    name: coaching-mini-app-web
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 2
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        fromDatabase:
+          name: coaching-db
+          property: connectionString
+      - key: BOT_TOKEN
+        sync: false
+      - key: TG_API_ID
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      - key: TG_SESSION_STRING
+        sync: false
+      - key: OWNER_TELEGRAM_IDS
+        sync: false
+      - key: ALLOW_DEV_AUTH
+        value: "false"
+
+  # 2. Background Sync Worker (Live Telegram channel listener)
+  - type: worker
+    name: coaching-sync-worker
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot/listener.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        fromDatabase:
+          name: coaching-db
+          property: connectionString
+      - key: BOT_TOKEN
+        sync: false
+      - key: TG_API_ID
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      - key: TG_SESSION_STRING
+        sync: false
+
+# 3. Managed PostgreSQL Database
+databases:
+  - name: coaching-db
+    plan: free
+    region: oregon

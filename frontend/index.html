@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Coaching Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="user-profile">
+        <div class="avatar" id="userAvatar">📚</div>
+        <div class="user-info">
+          <div class="user-name" id="headerName">Coaching App</div>
+          <div class="user-role-badge" id="headerRole">Loading...</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="refreshBtn" class="icon-btn" title="Refresh" onclick="initApp()">🔄</button>
+        <button id="logoutBtn" class="icon-btn danger hidden" title="Logout" onclick="handleLogout()">🚪</button>
+      </div>
+    </header>
+
+    <!-- Welcome Toast / Banner -->
+    <div id="welcomeBanner" class="welcome-banner hidden">
+      <span id="welcomeText"></span>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <main class="main-content">
+
+      <!-- 1. LOADING SCREEN -->
+      <section id="loadingScreen" class="view-section active">
+        <div class="loader-container">
+          <div class="spinner"></div>
+          <p>Connecting to Coaching Cloud...</p>
+        </div>
+      </section>
+
+      <!-- 2. LOGIN / CLAIM SCREEN (For unregistered users) -->
+      <section id="claimScreen" class="view-section hidden">
+        <div class="card auth-card">
+          <div class="card-icon">🔐</div>
+          <h2>Account Activation</h2>
+          <p class="subtitle">Aapko coaching se mila username enter karein</p>
+
+          <form id="claimForm" onsubmit="handleClaimOrLogin(event)">
+            <div class="form-group">
+              <label for="claimUsername">Username / Roll No.</label>
+              <input type="text" id="claimUsername" placeholder="e.g. rahul123 ya admin_rohit" required autocomplete="off">
+            </div>
+
+            <div class="auth-buttons">
+              <button type="submit" class="btn btn-primary" id="claimSubmitBtn">
+                🚀 Login / Activate
+              </button>
+            </div>
+          </form>
+
+          <div class="auth-footer-note">
+            ℹ️ Ek ID sirf ek hi device par login ho sakti hai.
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. STUDENT PORTAL -->
+      <section id="studentPortal" class="view-section hidden">
+        <!-- Navigation Tabs -->
+        <div class="portal-header">
+          <h2>🎯 Meri Classes & Notes</h2>
+        </div>
+
+        <!-- Coachings & Batches List -->
+        <div id="studentCoachingsContainer" class="cards-grid">
+          <!-- Dynamically filled -->
+        </div>
+
+        <!-- Content List View (Lectures/PDFs inside selected batch) -->
+        <div id="batchContentView" class="batch-content-section hidden">
+          <div class="content-header">
+            <button class="btn btn-secondary btn-sm" onclick="showStudentBatches()">⬅️ Back to Batches</button>
+            <h3 id="currentBatchTitle">Batch Content</h3>
+          </div>
+
+          <div id="contentList" class="content-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ADMIN PORTAL -->
+      <section id="adminPortal" class="view-section hidden">
+        <div class="tabs-nav">
+          <button class="tab-btn active" onclick="switchAdminTab('batches')">📁 Batches</button>
+          <button class="tab-btn" onclick="switchAdminTab('students')">👥 Students</button>
+          <button class="tab-btn" onclick="switchAdminTab('create')">➕ Create</button>
+        </div>
+
+        <!-- Tab 1: Batches Management -->
+        <div id="adminTabBatches" class="tab-content active">
+          <div class="section-title-row">
+            <h3>Aapke Active Batches</h3>
+            <button class="btn btn-primary btn-sm" onclick="switchAdminTab('create')">+ Naya Batch</button>
+          </div>
+          <div id="adminBatchesList" class="cards-grid"></div>
+
+          <!-- Admin Batch Content Detail Modal -->
+          <div id="adminBatchItemsView" class="admin-items-view hidden">
+            <div class="content-header">
+              <button class="btn btn-secondary btn-sm" onclick="closeAdminBatchView()">⬅️ Back to Batches</button>
+              <h4 id="adminCurrentBatchName">Batch Lectures</h4>
+            </div>
+            <div id="adminContentItemsList" class="content-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Students Management -->
+        <div id="adminTabStudents" class="tab-content hidden">
+          <div class="section-title-row">
+            <h3>Registered Students</h3>
+            <button class="btn btn-primary btn-sm" onclick="switchAdminTab('create')">+ Add Student</button>
+          </div>
+          <div id="adminStudentsList" class="table-container">
+            <!-- Dynamically loaded -->
+          </div>
+        </div>
+
+        <!-- Tab 3: Create Coaching / Batch / Student -->
+        <div id="adminTabCreate" class="tab-content hidden">
+          <!-- Create Coaching Form -->
+          <div class="card form-card">
+            <h4>🏢 1. Nayi Coaching Banayein</h4>
+            <form onsubmit="handleCreateCoaching(event)">
+              <div class="form-group">
+                <label>Coaching Name</label>
+                <input type="text" id="newCoachingName" placeholder="e.g. Lakshya Institute" required>
+              </div>
+              <div class="form-group">
+                <label>Category (Optional)</label>
+                <input type="text" id="newCoachingCategory" placeholder="e.g. NEET / JEE / UPSC / Python">
+              </div>
+              <button type="submit" class="btn btn-primary">Create Coaching</button>
+            </form>
+          </div>
+
+          <!-- Create Batch Form -->
+          <div class="card form-card">
+            <h4>📦 2. Naya Batch Jodein (Telegram Channel Link)</h4>
+            <form onsubmit="handleCreateBatch(event)">
+              <div class="form-group">
+                <label>Select Coaching</label>
+                <select id="batchCoachingSelect" required></select>
+              </div>
+              <div class="form-group">
+                <label>Batch Name</label>
+                <input type="text" id="newBatchName" placeholder="e.g. Target 2026 Batch" required>
+              </div>
+              <div class="form-group">
+                <label>Telegram Channel / Group Username ya ID</label>
+                <input type="text" id="newBatchChannel" placeholder="e.g. @my_private_batch ya -100123456789" required>
+                <small class="form-hint">Session user ko is channel me Admin hona zaroori hai.</small>
+              </div>
+              <button type="submit" class="btn btn-primary">Add Batch & Start Auto-Sync</button>
+            </form>
+          </div>
+
+          <!-- Register Student Form -->
+          <div class="card form-card">
+            <h4>🎓 3. Student Register Karein</h4>
+            <form onsubmit="handleRegisterStudent(event)">
+              <div class="form-group">
+                <label>Student Name</label>
+                <input type="text" id="newStudentName" placeholder="e.g. Amit Kumar" required>
+              </div>
+              <div class="form-group">
+                <label>Username / Roll No (Login ke liye)</label>
+                <input type="text" id="newStudentUsername" placeholder="e.g. amit2026" required>
+              </div>
+              <div class="form-group">
+                <label>Select Coaching</label>
+                <select id="studentCoachingSelect" onchange="loadBatchesForStudentForm(this.value)" required></select>
+              </div>
+              <div class="form-group">
+                <label>Batches Access (Select Multiple)</label>
+                <div id="studentBatchCheckboxes" class="checkbox-group"></div>
+              </div>
+              <button type="submit" class="btn btn-primary">Register Student</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. OWNER MASTER CONTROL PORTAL -->
+      <section id="ownerPortal" class="view-section hidden">
+        <div class="portal-header">
+          <h2>👑 Owner Master Dashboard</h2>
+        </div>
+
+        <!-- Platform Stats -->
+        <div class="stats-grid" id="ownerStatsGrid">
+          <div class="stat-card">
+            <div class="stat-num" id="statAdmins">0</div>
+            <div class="stat-label">Admins</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="statCoachings">0</div>
+            <div class="stat-label">Coachings</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="statBatches">0</div>
+            <div class="stat-label">Batches</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="statContent">0</div>
+            <div class="stat-label">Lectures/PDFs</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="statStudents">0</div>
+            <div class="stat-label">Students</div>
+          </div>
+          <div class="stat-card highlight">
+            <div class="stat-num" id="statActiveSessions">0</div>
+            <div class="stat-label">Active Users</div>
+          </div>
+        </div>
+
+        <!-- Create Admin Section -->
+        <div class="card form-card">
+          <h4>➕ Naya Admin Banayein</h4>
+          <form onsubmit="handleOwnerCreateAdmin(event)">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Admin Name</label>
+                <input type="text" id="ownerAdminName" placeholder="e.g. Ramesh Sir" required>
+              </div>
+              <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="ownerAdminUsername" placeholder="e.g. ramesh_admin" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Admin Account</button>
+          </form>
+        </div>
+
+        <!-- Admins List -->
+        <div class="card">
+          <h4>👥 Sabhi Admins</h4>
+          <div id="ownerAdminsList" class="table-container"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- IN-APP VIDEO PLAYER MODAL -->
+    <div id="videoPlayerModal" class="modal hidden">
+      <div class="modal-content video-modal-content">
+        <div class="modal-header">
+          <h4 id="videoPlayerTitle">Lecture Video</h4>
+          <button class="close-btn" onclick="closeVideoPlayer()">✖</button>
+        </div>
+        <div class="video-wrapper">
+          <video id="mainVideoPlayer" controls playsinline controlsList="nodownload" preload="metadata">
+            Your browser does not support the video tag.
+          </video>
+        </div>
+        <div class="video-controls-extra">
+          <div class="speed-selector">
+            <span>⚡ Speed:</span>
+            <button class="speed-btn active" onclick="setVideoSpeed(1)">1x</button>
+            <button class="speed-btn" onclick="setVideoSpeed(1.25)">1.25x</button>
+            <button class="speed-btn" onclick="setVideoSpeed(1.5)">1.5x</button>
+            <button class="speed-btn" onclick="setVideoSpeed(2)">2x</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PDF VIEWER MODAL -->
+    <div id="pdfViewerModal" class="modal hidden">
+      <div class="modal-content pdf-modal-content">
+        <div class="modal-header">
+          <h4 id="pdfViewerTitle">Study Material / PDF</h4>
+          <button class="close-btn" onclick="closePdfViewer()">✖</button>
+        </div>
+        <div class="pdf-wrapper">
+          <iframe id="pdfIframe" src="" frameborder="0"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast hidden"></div>
+
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
