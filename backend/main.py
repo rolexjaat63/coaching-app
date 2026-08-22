@@ -353,7 +353,7 @@ async def create_batch(
 
     # Run channel history backfill asynchronously in background task (avoids 30s timeouts)
     from listener import backfill_channel
-    background_tasks.add_task(backfill_channel, clean_ref)
+    background_tasks.add_task(backfill_channel, clean_ref, batch.id)
 
     return {
         "status": "success",
@@ -361,6 +361,27 @@ async def create_batch(
         "name": batch.name,
         "message": "Batch ban gaya! Telegram channel ka content background me sync ho raha hai.",
     }
+
+
+@app.post("/admin/batches/{batch_id}/resync")
+async def resync_batch(
+    batch_id: str,
+    background_tasks: BackgroundTasks,
+    init_data: str = Body(..., embed=True),
+    db: Session = Depends(get_db),
+):
+    identity = resolve_identity(init_data, db)
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Access denied")
+
+    batch = db.query(Batch).filter(Batch.id == batch_id).first()
+    if not batch:
+        raise HTTPException(404, "Batch nahi mila")
+
+    from listener import backfill_channel
+    background_tasks.add_task(backfill_channel, batch.channel_ref, batch.id)
+    return {"status": "success", "message": f"'{batch.name}' ka Telegram sync shuru ho gaya hai!"}
+
 
 
 @app.get("/admin/coachings/{coaching_id}/batches")

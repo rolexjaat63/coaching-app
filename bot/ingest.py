@@ -15,7 +15,7 @@ from caption_parser import parse_caption, extract_media_info
 logger = logging.getLogger("ingest")
 
 
-def ingest_message(message, channel_ref: str) -> str:
+def ingest_message(message, channel_ref: str, batch_id: str = None) -> str:
     """
     Analyzes message and persists valid lecture video/PDF to database.
     Returns: 'added' | 'skipped_duplicate' | 'ignored'
@@ -40,17 +40,17 @@ def ingest_message(message, channel_ref: str) -> str:
 
     db = SessionLocal()
     try:
-        # Find matching batch
-        query = db.query(Batch).filter(Batch.channel_ref == str(channel_ref))
-        if batch_name:
-            # If batch specified, match by name or fallback to channel's active batch
-            matched = query.filter(Batch.name.ilike(batch_name)).first()
-            if matched:
-                batch = matched
+        batch = None
+        if batch_id:
+            batch = db.query(Batch).filter(Batch.id == batch_id).first()
+
+        if not batch:
+            query = db.query(Batch).filter(Batch.channel_ref == str(channel_ref))
+            if batch_name:
+                matched = query.filter(Batch.name.ilike(batch_name)).first()
+                batch = matched or query.first()
             else:
                 batch = query.first()
-        else:
-            batch = query.first()
 
         if not batch:
             # Try chat_id matching if channel_ref format differs
@@ -58,6 +58,7 @@ def ingest_message(message, channel_ref: str) -> str:
             batch = db.query(Batch).filter(Batch.channel_ref == chat_id_str).first()
             if not batch:
                 return "ignored"
+
 
         item = ContentItem(
             batch_id=batch.id,

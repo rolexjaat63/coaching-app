@@ -388,7 +388,10 @@ async function loadAdminBatches() {
                 <div class="batch-title">${escapeHtml(b.name)}</div>
                 <div class="coaching-tag">${escapeHtml(c.name)} • Channel: ${escapeHtml(b.channel_ref)}</div>
               </div>
-              <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteAdminBatch('${b.id}')">🗑️</button>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); resyncAdminBatch('${b.id}')" title="Re-sync Channel">🔄 Sync</button>
+                <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteAdminBatch('${b.id}')">🗑️</button>
+              </div>
             </div>
             <div class="batch-badges">
               <span class="badge badge-count">🎬 ${b.content_count || 0} Contents</span>
@@ -405,6 +408,19 @@ async function loadAdminBatches() {
     list.innerHTML = `<p>Error loading batches.</p>`;
   }
 }
+
+async function resyncAdminBatch(batchId) {
+  try {
+    const res = await apiCall(`/admin/batches/${batchId}/resync`, "POST", { init_data: state.initData });
+    showToast(res.message || "Sync started in background!");
+    setTimeout(() => {
+      loadAdminBatches();
+    }, 3000);
+  } catch (err) {
+    showToast(err.message || "Sync failed", true);
+  }
+}
+
 
 async function openAdminBatchView(batchId, batchName) {
   document.getElementById("adminCurrentBatchName").textContent = batchName;
