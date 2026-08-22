@@ -383,6 +383,74 @@ async def resync_batch(
     return {"status": "success", "message": f"'{batch.name}' ka Telegram sync shuru ho gaya hai!"}
 
 
+@app.get("/admin/batches/{batch_id}/diagnose")
+async def diagnose_batch(
+    batch_id: str,
+    init_data: str,
+    db: Session = Depends(get_db),
+):
+    identity = resolve_identity(init_data, db)
+    if identity["role"] not in ("admin", "owner"):
+        raise HTTPException(403, "Access denied")
+
+    batch = db.query(Batch).filter(Batch.id == batch_id).first()
+    if not batch:
+        raise HTTPException(404, "Batch nahi mila")
+
+    results = {
+        "batch_name": batch.name,
+        "channel_ref": batch.channel_ref,
+        "content_count": len(batch.content_items),
+        "telethon_connected": False,
+        "telethon_authorized": False,
+        "telethon_user": None,
+        "channel_resolved": False,
+        "channel_title": None,
+        "media_found": 0,
+        "total_seen": 0,
+        "error": None,
+    }
+
+    try:
+        from telegram_client import client, ensure_connected
+        await ensure_connected()
+        results["telethon_connected"] = client.is_connected()
+        results["telethon_authorized"] = await client.is_user_authorized()
+
+        if not results["telethon_authorized"]:
+            results["error"] = "TG_SESSION_STRING expire ho gayi hai ya login nahi hai. Nayi session string generate karein."
+            return results
+
+        me = await client.get_me()
+        results["telethon_user"] = {
+            "name": getattr(me, "first_name", ""),
+            "username": getattr(me, "username", ""),
+            "id": getattr(me, "id", None),
+        }
+
+        from listener import resolve_channel_entity
+        entity = await resolve_channel_entity(batch.channel_ref)
+        results["channel_resolved"] = True
+        results["channel_title"] = getattr(entity, "title", getattr(entity, "username", str(entity)))
+
+        media_count = 0
+        total_seen = 0
+        async for msg in client.iter_messages(entity, limit=50):
+            total_seen += 1
+            if msg.video or msg.document or msg.media:
+                media_count += 1
+
+        results["media_found"] = media_count
+        results["total_seen"] = total_seen
+
+    except Exception as e:
+        results["error"] = str(e)
+        logger.error(f"Diagnostics error: {e}")
+
+    return results
+
+
+
 
 @app.get("/admin/coachings/{coaching_id}/batches")
 def admin_coaching_batches(coaching_id: str, init_data: str, db: Session = Depends(get_db)):

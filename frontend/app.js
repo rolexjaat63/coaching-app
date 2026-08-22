@@ -389,6 +389,7 @@ async function loadAdminBatches() {
                 <div class="coaching-tag">${escapeHtml(c.name)} • Channel: ${escapeHtml(b.channel_ref)}</div>
               </div>
               <div style="display:flex; gap:6px;">
+                <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); diagnoseBatch('${b.id}')" title="Check Sync Status">🔍 Check</button>
                 <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); resyncAdminBatch('${b.id}')" title="Re-sync Channel">🔄 Sync</button>
                 <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteAdminBatch('${b.id}')">🗑️</button>
               </div>
@@ -408,6 +409,36 @@ async function loadAdminBatches() {
     list.innerHTML = `<p>Error loading batches.</p>`;
   }
 }
+
+async function diagnoseBatch(batchId) {
+  showToast("Testing Telegram connection & Channel access...", false);
+  try {
+    const d = await apiCall(`/admin/batches/${batchId}/diagnose?init_data=${encodeURIComponent(state.initData)}`);
+    let msg = `📊 Sync Diagnostics for "${d.batch_name}":\n\n`;
+    if (d.telethon_authorized && d.telethon_user) {
+      msg += `✅ Bot User: ${d.telethon_user.name} (@${d.telethon_user.username || 'No username'})\n`;
+    } else {
+      msg += `❌ Bot Status: Not Authorized / Invalid Session\n`;
+    }
+
+    if (d.channel_resolved) {
+      msg += `✅ Channel Found: "${d.channel_title}"\n`;
+      msg += `📹 Videos/PDFs in Channel: ${d.media_found} (out of last ${d.total_seen} messages)\n`;
+      msg += `💾 Database Content Count: ${d.content_count}\n`;
+    } else {
+      msg += `❌ Channel Status: Could not access channel\n`;
+    }
+
+    if (d.error) {
+      msg += `\n⚠️ Error Details: ${d.error}\n`;
+    }
+
+    alert(msg);
+  } catch (err) {
+    alert("Diagnostic error: " + err.message);
+  }
+}
+
 
 async function resyncAdminBatch(batchId) {
   try {
