@@ -70,7 +70,16 @@ def extract_media_info(message):
         if mime == "application/pdf" or name.endswith(".pdf"):
             return "pdf", None, size, "application/pdf"
 
-        if mime.startswith("video/") or name.endswith((".mp4", ".mkv", ".mov", ".webm", ".avi")):
+        if mime.startswith("video/") or name.endswith((".mp4", ".mkv", ".mov", ".webm", ".avi", ".ts", ".m4v", ".flv")):
             return "video", duration, size, mime or "video/mp4"
 
+        # Fallback: If document has duration or video keyword, treat as video; otherwise as study PDF/doc
+        if duration or "video" in mime:
+            return "video", duration, size, mime or "video/mp4"
+        return "pdf", None, size, mime or "application/pdf"
+
+    if message.photo:
+        return "pdf", None, 0, "image/jpeg"
+
     return None, None, None, None
+
