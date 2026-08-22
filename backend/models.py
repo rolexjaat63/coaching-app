@@ -65,9 +65,10 @@ class Batch(Base):
 class ContentItem(Base):
     __tablename__ = "content_items"
     __table_args__ = (
-        UniqueConstraint("batch_id", "title", "duration_seconds", name="uq_batch_title_duration"),
+        UniqueConstraint("batch_id", "tg_message_id", name="uq_batch_tg_msg"),
         Index("idx_batch_content", "batch_id", "created_at"),
     )
+
     id = Column(String(32), primary_key=True, default=new_id)
     batch_id = Column(String(32), ForeignKey("batches.id", ondelete="CASCADE"), nullable=False, index=True)
     kind = Column(String(20), nullable=False)  # "video" | "pdf"

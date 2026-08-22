@@ -88,14 +88,15 @@ async def backfill_channel(channel_ref: str, batch_id: str = None):
     try:
         # Resolve target channel/entity
         entity = await resolve_channel_entity(channel_ref)
-        async for message in client.iter_messages(entity, reverse=True):
-            if not (message.video or message.document):
+        async for message in client.iter_messages(entity, limit=500):
+            if not message.media:
                 continue
             res = ingest_message(message, channel_ref, batch_id=batch_id)
             if res == "added":
                 added += 1
             elif res == "skipped_duplicate":
                 skipped += 1
+
 
         db = SessionLocal()
         try:

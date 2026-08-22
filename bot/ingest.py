@@ -60,20 +60,27 @@ def ingest_message(message, channel_ref: str, batch_id: str = None) -> str:
                 return "ignored"
 
 
+        chat_id_val = getattr(message, "chat_id", None)
+        if chat_id_val is None and hasattr(message, "peer_id"):
+            chat_id_val = getattr(message.peer_id, "channel_id", getattr(message.peer_id, "chat_id", None))
+        if chat_id_val is None:
+            chat_id_val = 0
+
         item = ContentItem(
             batch_id=batch.id,
             kind=kind,
-            title=title,
+            title=title or f"Content #{message.id}",
             duration_seconds=duration,
-            file_size=size,
-            mime_type=mime,
-            tg_chat_id=str(message.chat_id),
+            file_size=size or 0,
+            mime_type=mime or "video/mp4",
+            tg_chat_id=str(chat_id_val),
             tg_message_id=message.id,
         )
         db.add(item)
         db.commit()
-        logger.info(f"Ingested item: {title} ({kind}) for batch {batch.name}")
+        logger.info(f"Ingested item: {item.title} ({kind}) for batch {batch.name}")
         return "added"
+
     except IntegrityError:
         db.rollback()
         return "skipped_duplicate"

@@ -98,31 +98,6 @@ function showWelcome(text) {
 }
 
 // ---------------------------------------------------------------- Authentication / Claim
-async function claimAsOwner() {
-  const btn = document.getElementById("claimSubmitBtn");
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Unlocking Master Access...";
-  }
-  try {
-    const res = await apiCall("/admin/claim", "POST", {
-      init_data: state.initData,
-      username: "owner",
-    });
-    showToast(res.message || "👑 Master Owner Access Unlocked!");
-    setTimeout(() => {
-      initApp();
-    }, 600);
-  } catch (err) {
-    showToast(err.message || "Error claiming owner", true);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "🚀 Login / Activate";
-    }
-  }
-}
-
 async function handleClaimOrLogin(e) {
   e.preventDefault();
   const username = document.getElementById("claimUsername").value.trim();
@@ -133,18 +108,7 @@ async function handleClaimOrLogin(e) {
   btn.textContent = "Verifying...";
 
   try {
-    // 1. Try as Admin/Owner claim first if entered admin/owner keywords
-    if (["owner", "admin", "master", "root"].includes(username.toLowerCase())) {
-      const adminRes = await apiCall("/admin/claim", "POST", {
-        init_data: state.initData,
-        username: username,
-      });
-      showToast(adminRes.message);
-      initApp();
-      return;
-    }
-
-    // 2. Try as student
+    // 1. Try as student first
     try {
       const studentRes = await apiCall("/student/login", "POST", {
         init_data: state.initData,
@@ -157,7 +121,7 @@ async function handleClaimOrLogin(e) {
       initApp();
       return;
     } catch (sErr) {
-      // If student not found, try as Admin claim
+      // 2. If student login fails, try as Admin claim / Master PIN
       const adminRes = await apiCall("/admin/claim", "POST", {
         init_data: state.initData,
         username: username,
@@ -173,6 +137,7 @@ async function handleClaimOrLogin(e) {
     btn.textContent = "🚀 Login / Activate";
   }
 }
+
 
 async function handleLogout() {
 

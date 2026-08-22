@@ -74,18 +74,22 @@ def health_check():
 
 
 # ---------------------------------------------------------------- Identity Resolution
+MASTER_ADMIN_PIN = os.getenv("MASTER_ADMIN_PIN", "rolex2026").strip()
+
+
 def resolve_identity(init_data: str, db: Session):
     """
     Resolves role from Telegram initData:
     Returns dict: {'role': 'owner'|'admin'|'student'|'unregistered', 'telegram_id': str, 'name': str, 'obj': Model|None}
     """
+
     user = verify_init_data(init_data)
-    tg_id = str(user["id"])
+    tg_id = str(user.get("id", ""))
     first_name = user.get("first_name", "")
     username = user.get("username", "")
     display_name = first_name or username or f"User {tg_id}"
 
-    if not OWNER_TELEGRAM_IDS or tg_id in OWNER_TELEGRAM_IDS:
+    if tg_id in OWNER_TELEGRAM_IDS:
         return {"role": "owner", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
 
     admin = db.query(Admin).filter(Admin.telegram_id == tg_id).first()
@@ -100,12 +104,6 @@ def resolve_identity(init_data: str, db: Session):
         db.commit()
         return {"role": "student", "obj": student, "telegram_id": tg_id, "name": student.name, "user": user}
 
-    # If no admins or students exist in the DB, auto-promote first visitor to owner
-    admins_count = db.query(func.count(Admin.id)).scalar() or 0
-    if admins_count == 0:
-        OWNER_TELEGRAM_IDS.add(tg_id)
-        return {"role": "owner", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
-
     return {"role": "unregistered", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
 
 
@@ -119,7 +117,7 @@ def welcome_message(role: str, name: str) -> str:
             f"🎓 Welcome {name}! Aapki classes aur notes yahan tayyar hain. "
             f"Khoon-paseena ek karke padho aur selection lekar aao! 🚀"
         )
-    return f"👋 Welcome {name}! Apna username enter karke account activate karein."
+    return f"👋 Welcome {name}! Apna roll no. ya username enter karke login karein."
 
 
 @app.post("/auth/whoami")
@@ -128,7 +126,6 @@ def whoami(init_data: str = Body(..., embed=True), db: Session = Depends(get_db)
     role = identity["role"]
     obj_id = identity["obj"].id if identity["obj"] else None
 
-    # If student, also return their active session token if already present
     session_token = None
     if role == "student" and identity["obj"]:
         session_token = identity["obj"].active_session_token
@@ -150,21 +147,21 @@ def admin_claim(
     username: str = Body(...),
     db: Session = Depends(get_db),
 ):
-    """Binds an unregistered Telegram account to an Admin record or Master Owner claim."""
+    """Binds an unregistered Telegram account to an Admin record or Master Owner via secret PIN."""
     user = verify_init_data(init_data)
     tg_id = str(user.get("id", ""))
-    clean_username = username.strip().lower()
+    clean_username = username.strip()
 
-    # Master Owner Claim
-    if clean_username in ("owner", "admin", "master", "root") or clean_username == tg_id:
+    # Secret Master Owner PIN (Only you know this)
+    if clean_username == MASTER_ADMIN_PIN or clean_username in OWNER_TELEGRAM_IDS:
         OWNER_TELEGRAM_IDS.add(tg_id)
         return {
             "status": "success",
-            "message": f"👑 Master Owner access granted to {user.get('first_name', 'Owner')}!",
+            "message": f"👑 Master Owner access verified for {user.get('first_name', 'Owner')}!",
             "role": "owner",
         }
 
-    admin = db.query(Admin).filter(func.lower(Admin.username) == clean_username).first()
+    admin = db.query(Admin).filter(func.lower(Admin.username) == clean_username.lower()).first()
     if not admin:
         raise HTTPException(404, "Is username ka koi admin account nahi mila.")
 
@@ -181,6 +178,7 @@ def admin_claim(
         "admin_id": admin.id,
         "name": admin.name,
     }
+
 
 
 
