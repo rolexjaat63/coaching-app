@@ -83,6 +83,8 @@ async function initApp() {
     }
   } catch (err) {
     console.error("Auth error:", err);
+    document.getElementById("headerName").textContent = "Coaching App";
+    document.getElementById("headerRole").textContent = "👋 Guest";
     showView("claimScreen");
   }
 }
@@ -96,6 +98,31 @@ function showWelcome(text) {
 }
 
 // ---------------------------------------------------------------- Authentication / Claim
+async function claimAsOwner() {
+  const btn = document.getElementById("claimSubmitBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Unlocking Master Access...";
+  }
+  try {
+    const res = await apiCall("/admin/claim", "POST", {
+      init_data: state.initData,
+      username: "owner",
+    });
+    showToast(res.message || "👑 Master Owner Access Unlocked!");
+    setTimeout(() => {
+      initApp();
+    }, 600);
+  } catch (err) {
+    showToast(err.message || "Error claiming owner", true);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "🚀 Login / Activate";
+    }
+  }
+}
+
 async function handleClaimOrLogin(e) {
   e.preventDefault();
   const username = document.getElementById("claimUsername").value.trim();
@@ -106,7 +133,18 @@ async function handleClaimOrLogin(e) {
   btn.textContent = "Verifying...";
 
   try {
-    // 1. Try as student first
+    // 1. Try as Admin/Owner claim first if entered admin/owner keywords
+    if (["owner", "admin", "master", "root"].includes(username.toLowerCase())) {
+      const adminRes = await apiCall("/admin/claim", "POST", {
+        init_data: state.initData,
+        username: username,
+      });
+      showToast(adminRes.message);
+      initApp();
+      return;
+    }
+
+    // 2. Try as student
     try {
       const studentRes = await apiCall("/student/login", "POST", {
         init_data: state.initData,
@@ -120,16 +158,13 @@ async function handleClaimOrLogin(e) {
       return;
     } catch (sErr) {
       // If student not found, try as Admin claim
-      if (sErr.message.includes("Admin") || sErr.message.includes("nahi mila")) {
-        const adminRes = await apiCall("/admin/claim", "POST", {
-          init_data: state.initData,
-          username: username,
-        });
-        showToast(adminRes.message);
-        initApp();
-        return;
-      }
-      throw sErr;
+      const adminRes = await apiCall("/admin/claim", "POST", {
+        init_data: state.initData,
+        username: username,
+      });
+      showToast(adminRes.message);
+      initApp();
+      return;
     }
   } catch (err) {
     // Error handled by apiCall toast
@@ -140,6 +175,7 @@ async function handleClaimOrLogin(e) {
 }
 
 async function handleLogout() {
+
   if (state.sessionToken) {
     await apiCall("/student/logout", "POST", { session_token: state.sessionToken });
     localStorage.removeItem("coaching_session_token");

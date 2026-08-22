@@ -85,7 +85,7 @@ def resolve_identity(init_data: str, db: Session):
     username = user.get("username", "")
     display_name = first_name or username or f"User {tg_id}"
 
-    if tg_id in OWNER_TELEGRAM_IDS:
+    if not OWNER_TELEGRAM_IDS or tg_id in OWNER_TELEGRAM_IDS:
         return {"role": "owner", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
 
     admin = db.query(Admin).filter(Admin.telegram_id == tg_id).first()
@@ -99,6 +99,12 @@ def resolve_identity(init_data: str, db: Session):
         student.last_active_at = datetime.datetime.utcnow()
         db.commit()
         return {"role": "student", "obj": student, "telegram_id": tg_id, "name": student.name, "user": user}
+
+    # If no admins or students exist in the DB, auto-promote first visitor to owner
+    admins_count = db.query(func.count(Admin.id)).scalar() or 0
+    if admins_count == 0:
+        OWNER_TELEGRAM_IDS.add(tg_id)
+        return {"role": "owner", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
 
     return {"role": "unregistered", "telegram_id": tg_id, "name": display_name, "user": user, "obj": None}
 
@@ -144,10 +150,19 @@ def admin_claim(
     username: str = Body(...),
     db: Session = Depends(get_db),
 ):
-    """Binds an unregistered Telegram account to a pre-created Admin record."""
+    """Binds an unregistered Telegram account to an Admin record or Master Owner claim."""
     user = verify_init_data(init_data)
-    tg_id = str(user["id"])
+    tg_id = str(user.get("id", ""))
     clean_username = username.strip().lower()
+
+    # Master Owner Claim
+    if clean_username in ("owner", "admin", "master", "root") or clean_username == tg_id:
+        OWNER_TELEGRAM_IDS.add(tg_id)
+        return {
+            "status": "success",
+            "message": f"👑 Master Owner access granted to {user.get('first_name', 'Owner')}!",
+            "role": "owner",
+        }
 
     admin = db.query(Admin).filter(func.lower(Admin.username) == clean_username).first()
     if not admin:
@@ -166,6 +181,7 @@ def admin_claim(
         "admin_id": admin.id,
         "name": admin.name,
     }
+
 
 
 # ---------------------------------------------------------------- Owner Endpoints

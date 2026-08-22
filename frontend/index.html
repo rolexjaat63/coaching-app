@@ -56,15 +56,18 @@
               <input type="text" id="claimUsername" placeholder="e.g. rahul123 ya admin_rohit" required autocomplete="off">
             </div>
 
-            <div class="auth-buttons">
+            <div class="auth-buttons" style="display: flex; flex-direction: column; gap: 10px;">
               <button type="submit" class="btn btn-primary" id="claimSubmitBtn">
                 🚀 Login / Activate
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="claimAsOwner()" style="background: rgba(255, 193, 7, 0.15); color: #ffb300; border: 1px solid rgba(255, 193, 7, 0.3);">
+                👑 Main Owner Hoon (Direct Master Access)
               </button>
             </div>
           </form>
 
           <div class="auth-footer-note">
-            ℹ️ Ek ID sirf ek hi device par login ho sakti hai.
+            ℹ️ Students coaching se mila roll no. enter karein. Owners direct access button use kar sakte hain.
           </div>
         </div>
       </section>
